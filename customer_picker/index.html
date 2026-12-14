@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:2px 0;font:15px 'Plus Jakarta Sans',Arial,sans-serif;color:#072a5e;background:transparent}
+label{display:block;margin:0 0 8px;font-size:15px}.search{width:100%;height:48px;padding:0 14px;border:1px solid #b5c9dd;border-radius:12px;background:#f5faff;color:#072a5e;font:inherit;outline:none}
+.search:focus{border-color:#1565c0;box-shadow:0 0 0 2px #1565c022}.results{display:grid;gap:5px;margin-top:7px}.result{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:10px 12px;text-align:left;border:1px solid #dce8f4;border-radius:9px;background:#fff;color:#072a5e;font:inherit;cursor:pointer}.result:hover{border-color:#1565c0;background:#eef6ff}.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.period{flex:none;color:#8194a9;font-size:12px}
+.hint{padding:9px 2px;color:#56708d;font-size:13px}.selected{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.chip{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;background:#e7f2ff;color:#0b4384;font-size:13px;font-weight:600}.remove{border:0;background:none;color:#1565c0;font-size:17px;line-height:1;cursor:pointer;padding:0}
+</style>
+</head>
+<body>
+<label for="query">Cari nama</label><input id="query" class="search" type="text" autocomplete="off" placeholder="Ketik nama customer">
+<div id="selected" class="selected"></div><div id="results" class="results"></div>
+<script>
+const query=document.getElementById('query'),results=document.getElementById('results'),selectedBox=document.getElementById('selected');
+let customers=[],available=new Set(),selected=[],lastHeight=0;
+function send(type,data={}){parent.postMessage({isStreamlitMessage:true,type,...data},'*')}
+function setHeight(){const h=Math.ceil(document.documentElement.scrollHeight);if(h!==lastHeight){lastHeight=h;send('streamlit:setFrameHeight',{height:h})}}
+function update(value){selected=value;send('streamlit:setComponentValue',{value,dataType:'json'});render()}
+function render(){
+ results.replaceChildren();selectedBox.replaceChildren();const q=query.value.trim().toLocaleLowerCase('id');
+ if(q.length>=2){const matches=customers.filter(c=>available.has(c.id)&&c.name.toLocaleLowerCase('id').includes(q)&&!selected.includes(c.id)).slice(0,8);
+   if(matches.length){matches.forEach(c=>{const b=document.createElement('button');b.className='result';b.type='button';const name=document.createElement('span');name.className='name';name.textContent=c.name;const period=document.createElement('span');period.className='period';period.textContent=c.period;b.append(name,period);b.onclick=()=>update([...selected,c.id]);results.append(b)});if(customers.filter(c=>available.has(c.id)&&c.name.toLocaleLowerCase('id').includes(q)&&!selected.includes(c.id)).length>8){const more=document.createElement('div');more.className='hint';more.textContent='Teruskan mengetik untuk mempersempit hasil';results.append(more)}}
+   else {const hint=document.createElement('div');hint.className='hint';hint.textContent='Customer tidak ditemukan';results.append(hint)}
+ } else if(q.length===1){const hint=document.createElement('div');hint.className='hint';hint.textContent='Ketik satu huruf lagi untuk melihat customer';results.append(hint)}
+ selected.forEach(id=>{const c=customers.find(x=>x.id===id);if(!c)return;const chip=document.createElement('span');chip.className='chip';chip.append(document.createTextNode(c.name+' · '+c.period));const remove=document.createElement('button');remove.className='remove';remove.type='button';remove.setAttribute('aria-label','Hapus '+c.name);remove.textContent='×';remove.onclick=()=>update(selected.filter(x=>x!==id));chip.append(remove);selectedBox.append(chip)});
+ setHeight();
+}
+query.addEventListener('input',render);
+window.addEventListener('message',e=>{const m=e.data;if(!m||m.type!=='streamlit:render')return;const a=m.args||{};customers=a.customers||[];available=new Set(a.available_ids||[]);selected=a.selected||[];render()});
+send('streamlit:componentReady',{apiVersion:1});send('streamlit:setFrameHeight',{height:80});
+</script>
+</body></html>
